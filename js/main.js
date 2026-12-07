@@ -212,12 +212,11 @@
           </div>
         </div>
       </div>` : `
-      <div class="d-frame${multi ? " is-gallery" : ""}" id="dFrame" ${multi ? `tabindex="0" role="button" aria-label="이미지 갤러리 — 클릭하여 탐색"` : ""}>
+      <div class="d-frame${multi ? " is-gallery" : ""}" id="dFrame" ${multi ? `aria-roledescription="carousel" aria-label="${esc(w.title)} 상세 이미지"` : ""}>
         ${w.images.map((src, i) => `<img class="slide${i === 0 ? " is-current" : ""}" src="${esc(src)}" alt="${esc(w.title)} ${i + 1}" ${i > 1 ? 'loading="lazy"' : ""} draggable="false">`).join("")}
-        ${multi ? `<span class="explore" aria-hidden="true"><span>CLICK TO EXPLORE</span></span>` : ""}
       </div>
-      ${multi ? `<button class="g-arrow g-prev" type="button" aria-label="이전 이미지" tabindex="-1">${icon.gPrev}</button>
-                 <button class="g-arrow g-next" type="button" aria-label="다음 이미지" tabindex="-1">${icon.gNext}</button>` : ""}`;
+      ${multi ? `<button class="g-arrow g-prev" type="button" aria-label="이전 이미지">${icon.gPrev}</button>
+                 <button class="g-arrow g-next" type="button" aria-label="다음 이미지">${icon.gNext}</button>` : ""}`;
 
     return `
     <div class="d-inner">
@@ -348,7 +347,6 @@
     state.busy = true;
     const w = works[state.cur];
     if (state.player) state.player.stop();
-    if (state.g) state.g.setExplore(false);
 
     const frame = $("#dFrame", detail);
     const { rect: from, src } = visibleMediaRect(frame, w);
@@ -421,18 +419,10 @@
     if (n < 2) return;
     const curEl = $(".d-count .cur", detail);
     const prevBtn = $(".g-prev", detail), nextBtn = $(".g-next", detail);
-    let i = 0, exploring = false, running = [];
+    let i = 0, running = [];
+    stage.classList.add("has-gallery");
 
-    function setExplore(on) {
-      exploring = on;
-      frame.classList.toggle("is-exploring", on);
-      stage.classList.toggle("is-exploring-wrap", on);
-      $(".d-media", detail).classList.toggle("is-exploring", on);
-      [prevBtn, nextBtn].forEach((b) => (b.tabIndex = on ? 0 : -1));
-      frame.setAttribute("aria-label", on ? "이미지 갤러리 — 클릭하여 닫기" : "이미지 갤러리 — 클릭하여 탐색");
-    }
     function go(dir) {
-      if (!exploring) setExplore(true);
       running.forEach((a) => a.finish());
       const a = slides[i];
       i = (i + dir + n) % n;
@@ -450,8 +440,7 @@
     }
 
     let swiped = false, sx = 0, sy = 0, tracking = false;
-    frame.addEventListener("click", () => { if (swiped) { swiped = false; return; } setExplore(!exploring); });
-    frame.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setExplore(!exploring); } });
+    frame.addEventListener("click", () => { if (swiped) { swiped = false; return; } go(1); });
     prevBtn.addEventListener("click", (e) => { e.stopPropagation(); go(-1); });
     nextBtn.addEventListener("click", (e) => { e.stopPropagation(); go(1); });
     frame.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; tracking = true; sx = e.clientX; sy = e.clientY; });
@@ -461,7 +450,7 @@
       if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) { swiped = true; go(dx < 0 ? 1 : -1); setTimeout(() => (swiped = false), 400); }
     });
     frame.addEventListener("pointercancel", () => (tracking = false));
-    state.g = { go, setExplore, get exploring() { return exploring; } };
+    state.g = { go };
   }
 
   /* ---------- Video player ---------- */
@@ -558,8 +547,7 @@
     if (!state.open) return;
     if (e.target.closest && e.target.closest(".vp")) { if (e.key === "Escape") closeDetail(); return; }
     if (e.key === "Escape") {
-      if (state.g && state.g.exploring) state.g.setExplore(false);
-      else closeDetail();
+      closeDetail();
     } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && state.g) {
       e.preventDefault();
       state.g.go(e.key === "ArrowRight" ? 1 : -1);
