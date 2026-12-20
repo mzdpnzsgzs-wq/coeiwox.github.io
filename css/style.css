@@ -98,6 +98,9 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .side-rail .tick.lv1 { width: 10px; }
 .side-rail .tick.is-active { opacity: 1; width: 20px; }
 .side-rail .tick.lv1.is-active { width: 14px; }
+/* 커서를 올려 목록이 열리면 선은 숨김 */
+.side-nav:hover .side-rail .tick, .side-nav:has(.side-panel:hover) .side-rail .tick,
+.side-nav.is-open .side-rail .tick, .side-nav:has(:focus-visible) .side-rail .tick { opacity: 0; }
 
 .side-panel {
   position: fixed; z-index: 91; top: 50%; right: 48px;
