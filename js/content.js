@@ -29,8 +29,6 @@ window.PORTFOLIO = {
      statement 는 임시 문구입니다. 실제 소개글로 교체해 주세요.
      disciplines / tools 를 비워 두면(null) 아래 작업물 데이터에서 자동으로 채워집니다.
      rows 에 [항목명, 내용] 을 추가하면 표에 줄이 늘어납니다. 예) ["BASED IN", "Seoul"] */
-  about: {
-    title: "ABOUT",
      about: {
     title: "ABOUT",
     statement: "조승희\n2D전반 캐릭터, 일러스트, 영상 등을 작업하고 있습니다.",
