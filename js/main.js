@@ -1,10 +1,17 @@
 /* =====================================================================
    Portfolio interactions — 내용 수정은 content.js 에서만 하면 됩니다.
+
+   구조
+   · 상단 메뉴: WORK / ABOUT / CONTACT (고정 헤더 + 스크롤 위치 표시)
+   · WORK: ALL + 카테고리 필터, 반응형 그리드 (3 / 2 / 1열)
+   · 상세: 목록 위에 겹쳐 열리는 레이어. 목록의 필터·스크롤 상태는 그대로 유지되며
+           이전/다음 이동은 현재 필터 안에서만 순환합니다.
+   · 주소: #project/작업명 — 새로고침·공유·브라우저 뒤로 가기를 지원합니다.
    ===================================================================== */
 {
   const DATA = window.PORTFOLIO;
   const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-  const T = { flip: 1000, slide: 850, fadeOut: 450 };
+  const T = { flip: 720, slide: 650, fadeOut: 300, filter: 200 };
   const mqReduce = matchMedia("(prefers-reduced-motion: reduce)");
   const reduced = () => mqReduce.matches;
 
@@ -14,30 +21,51 @@
   const pad = (n) => String(n).padStart(2, "0");
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const titleCase = (s) => String(s).toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+  const slugify = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9가-힣\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-") || "project";
 
   const header = $("#siteHeader");
   const main = $("#main");
   const detail = $("#detail");
+  const workSec = $("#work");
+  const workBar = $("#workBar");
+  const grid = $("#grid");
   const headerH = () => header.offsetHeight;
+  const barH = () => workBar.offsetHeight;
 
   /* ---------- Flatten works ---------- */
   const works = [];
+  const usedSlugs = new Set();
   DATA.categories.forEach((cat, ci) => {
     cat.works.forEach((w, wi) => {
       const isVideo = !!w.video;
       const images = isVideo ? [] : (w.images || []).filter(Boolean);
+      let slug = slugify(w.slug || w.title);
+      if (usedSlugs.has(slug)) slug += "-" + (works.length + 1);
+      usedSlugs.add(slug);
       works.push({
-        ...w, cat, ci, wi, idx: works.length, isVideo, images,
+        ...w, cat, ci, wi, idx: works.length, isVideo, images, slug,
         cover: w.thumb || (isVideo ? w.poster : images[0]) || "",
         heroSrc: isVideo ? w.poster : images[0]
       });
     });
   });
+  const bySlug = new Map(works.map((w) => [w.slug, w]));
+  const catIds = DATA.categories.map((c) => c.id);
 
-  /* ---------- Render: nav, hero, sections, contact ---------- */
-  const navItems = [{ id: "info", title: "INFO" }, ...DATA.categories.map((c) => ({ id: c.id, title: c.title }))];
-  $("#navList").innerHTML = navItems.map((n) => `<li><a href="#${esc(n.id)}" data-nav="${esc(n.id)}">${esc(n.title)}</a></li>`).join("");
+  /* ---------- Render: nav ---------- */
+  const A = DATA.about || {};
+  const C = DATA.contact;
+  const navItems = [
+    { id: "work", title: "WORK" },
+    { id: "about", title: A.title || "ABOUT" },
+    { id: "contact", title: C.title || "CONTACT" }
+  ];
+  $("#navList").innerHTML = navItems.map((n) =>
+    `<li><a class="wt" href="#${esc(n.id)}" data-nav="${esc(n.id)}" data-label="${esc(n.title)}"><span>${esc(n.title)}</span></a></li>`).join("");
 
+  /* ---------- Render: hero (기존 그대로) ---------- */
   const S = DATA.site;
   $("#logo").textContent = S.logo;
   $("#heroKicker").textContent = S.kicker;
@@ -45,34 +73,53 @@
   $("#heroYear").textContent = S.year;
   $("#heroName").innerHTML = S.nameLines.map((l) => `<span class="line"><span>${esc(l)}</span></span>`).join("");
   $("#heroName").setAttribute("aria-label", S.nameLines.join(" "));
+  $("#exploreCount").textContent = pad(works.length);
   const heroImg = $("#heroImg");
   heroImg.alt = S.heroAlt || "";
   heroImg.addEventListener("load", () => heroImg.classList.add("is-loaded"), { once: true });
   heroImg.src = S.heroImage;
 
-  $("#works").innerHTML = DATA.categories.map((cat, ci) => {
-    const list = works.filter((w) => w.ci === ci);
-    return `
-    <section class="works-sec" id="${esc(cat.id)}" data-spy="${esc(cat.id)}" aria-labelledby="h-${esc(cat.id)}">
-      <header class="sec-head reveal">
-        <h2 class="sec-title" id="h-${esc(cat.id)}"><span class="mask"><span>${esc(cat.title)}</span></span></h2>
-        <p class="sec-count">${pad(list.length)} ${list.length === 1 ? "WORK" : "WORKS"}</p>
-      </header>
-      <div class="sec-rule reveal"></div>
-      <ul class="grid">
-        ${list.map((w, i) => `
-        <li class="card reveal" style="--d:${(i % 3) * 0.09}s">
-          <button class="card-media" type="button" data-idx="${w.idx}" aria-label="${esc(w.title)}, ${esc(w.year)} — VIEW MORE">
-            <img src="${esc(w.cover)}" alt="" loading="lazy" decoding="async">
-            <span class="card-ov" aria-hidden="true"><span class="card-vm">VIEW MORE</span></span>
-          </button>
-          <p class="card-cap"><span>${esc(w.title)}</span><span>${esc(w.year)}</span></p>
-        </li>`).join("")}
-      </ul>
-    </section>`;
-  }).join("");
+  /* ---------- Render: filters + grid ---------- */
+  const filters = [{ id: "all", title: "ALL", n: works.length },
+    ...DATA.categories.map((c) => ({ id: c.id, title: c.title, n: c.works.length }))];
+  $("#filterList").innerHTML = filters.map((f) => `
+    <li><button class="filter wt" type="button" data-filter="${esc(f.id)}" data-label="${esc(f.title)}" aria-pressed="false">
+      <span>${esc(f.title)}<sup>${pad(f.n)}</sup></span></button></li>`).join("");
 
-  const C = DATA.contact;
+  grid.innerHTML = works.map((w) => `
+    <li class="card reveal" data-cat="${esc(w.cat.id)}" data-idx="${w.idx}">
+      <a class="card-link" href="#project/${esc(w.slug)}" data-idx="${w.idx}">
+        <span class="card-media"><img src="${esc(w.cover)}" alt="${esc(w.title)}" loading="lazy" decoding="async"></span>
+        <span class="card-cap">
+          <span class="card-no">${pad(w.idx + 1)}</span>
+          <span class="card-title"><span class="u-line">${esc(w.title)}</span></span>
+          <span class="card-cat">${esc(w.cat.title)}<i aria-hidden="true">—</i>${esc(w.year)}</span>
+        </span>
+      </a>
+    </li>`).join("");
+  const cards = $$(".card", grid);
+
+  /* ---------- Render: about ---------- */
+  const detailVals = (key) => works.flatMap((w) => (w.details || [])
+    .filter(([k]) => String(k).toLowerCase() === key)
+    .flatMap(([, v]) => String(v).split(",").map((s) => s.trim())));
+  const uniq = (arr) => [...new Set(arr.filter(Boolean))];
+  $("#aboutTitle .mask > span").textContent = A.title || "ABOUT";
+  $("#aboutStatement").textContent = A.statement || "";
+  const disciplines = A.disciplines || DATA.categories.map((c) => [titleCase(c.title), pad(c.works.length)]);
+  const tools = A.tools || uniq(detailVals("tools"));
+  const listHTML = (items) => `<ul>${items.map((it) => Array.isArray(it)
+    ? `<li><span>${esc(it[0])}</span><span>${esc(it[1])}</span></li>`
+    : `<li><span>${esc(it)}</span></li>`).join("")}</ul>`;
+  const aboutRows = [
+    ["DISCIPLINES", listHTML(disciplines)],
+    ...(tools.length ? [["TOOLS", esc(tools.join(", "))]] : []),
+    ...(A.rows || []).map(([k, v]) => [String(k).toUpperCase(), esc(v)])
+  ];
+  $("#aboutFacts").innerHTML = aboutRows.map(([k, v], i) =>
+    `<div class="row reveal-up reveal" style="--d:${i * 0.08}s"><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join("");
+
+  /* ---------- Render: contact (기존 그대로) ---------- */
   $("#contactTitle .mask > span").textContent = C.title;
   $("#contactIntro").textContent = C.intro;
   $("#contactLinks").innerHTML = C.links.map((l, i) => `
@@ -82,26 +129,27 @@
 
   /* ---------- Intro motion ---------- */
   try { history.scrollRestoration = "manual"; } catch (e) {}
-  window.scrollTo(0, 0);
   const startIntro = () => requestAnimationFrame(() => document.body.classList.add("is-loaded"));
-  (document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, wait(600)]) : Promise.resolve()).then(startIntro);
+  const fontsReady = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, wait(600)]) : Promise.resolve();
+  fontsReady.then(startIntro);
 
   /* ---------- Reveal on scroll ---------- */
   const revealIO = new IntersectionObserver((entries) => {
     entries.forEach((e) => {
       if (e.isIntersecting) { e.target.classList.add("is-in"); revealIO.unobserve(e.target); }
     });
-  }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
+  }, { rootMargin: "0px 0px -6% 0px", threshold: 0.08 });
   $$(".reveal").forEach((el) => revealIO.observe(el));
 
-  /* ---------- Smooth scroll ---------- */
+  /* ---------- Smooth scroll (짧게) ---------- */
   let scrollAnim = null;
   const easeOut = (t) => 1 - Math.pow(1 - t, 4);
   function smoothScrollTo(y) {
     cancelAnimationFrame(scrollAnim);
+    y = Math.max(0, Math.min(y, document.documentElement.scrollHeight - window.innerHeight));
     const start = window.scrollY, dist = y - start;
     if (reduced() || Math.abs(dist) < 2) { window.scrollTo(0, y); return; }
-    const dur = Math.min(1400, Math.max(700, Math.abs(dist) * 0.35));
+    const dur = Math.min(900, Math.max(450, Math.abs(dist) * 0.25));
     const t0 = performance.now();
     const step = (now) => {
       const t = Math.min(1, (now - t0) / dur);
@@ -113,12 +161,17 @@
   ["wheel", "touchstart", "keydown"].forEach((ev) => window.addEventListener(ev, () => cancelAnimationFrame(scrollAnim), { passive: true }));
   const sectionTop = (id) => {
     const el = document.getElementById(id);
-    if (!el || id === "info") return 0;
-    return el.getBoundingClientRect().top + window.scrollY - headerH() + 1;
+    if (!el || id === "top") return 0;
+    // WORK: 필터 바가 헤더 바로 아래에 붙는 위치
+    // ABOUT / CONTACT: 섹션 제목 위에 적당한 여백만 남기고 이동
+    const padTop = parseFloat(getComputedStyle(el).paddingTop);
+    const extra = id === "work" ? padTop : Math.max(0, padTop - Math.min(64, window.innerHeight * 0.07));
+    return el.getBoundingClientRect().top + window.scrollY - headerH() + extra;
   };
-  function goSection(id) {
-    smoothScrollTo(sectionTop(id));
-    try { history.replaceState(null, "", "#" + id); } catch (e) {}
+  function goSection(id, { instant = false } = {}) {
+    const y = sectionTop(id);
+    if (instant) window.scrollTo(0, y); else smoothScrollTo(y);
+    try { history.replaceState(null, "", id === "top" ? location.pathname + location.search : "#" + id); } catch (e) {}
   }
 
   document.addEventListener("click", (e) => {
@@ -129,8 +182,58 @@
     if (state.open) closeDetail({ quick: true }).then(() => goSection(id));
     else goSection(id);
   });
-  $("#scrollCue").addEventListener("click", (e) => { e.preventDefault(); goSection(DATA.categories[0].id); });
-  $("#toTop").addEventListener("click", () => goSection("info"));
+  $("#exploreBtn").addEventListener("click", (e) => { e.preventDefault(); goSection("work"); });
+  $("#toTop").addEventListener("click", () => goSection("top"));
+
+  /* ---------- Filter ---------- */
+  const FILTER_KEY = "portfolio:filter";
+  let filter = "all";
+  let list = works.slice();               // 현재 필터에 보이는 작업물 (이전/다음 순서 기준)
+  const filterTitle = (id) => (id === "all" ? "ALL PROJECTS" : (DATA.categories.find((c) => c.id === id) || {}).title);
+
+  function renderFilterState() {
+    $$(".filter").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filter === filter)));
+    $("#workCount").textContent = `${pad(list.length)} ${list.length === 1 ? "PROJECT" : "PROJECTS"}`;
+  }
+  function layoutCards() {
+    let n = 0;
+    cards.forEach((li) => {
+      const on = filter === "all" || li.dataset.cat === filter;
+      li.hidden = !on;
+      if (on) {
+        li.style.setProperty("--d", `${(n % 3) * 0.06}s`);
+        $(".card-no", li).textContent = pad(n + 1);
+        n++;
+      }
+    });
+  }
+  const isBarStuck = () => workBar.getBoundingClientRect().top <= headerH() + 1 && window.scrollY > 0;
+
+  async function setFilter(id, { animate = true } = {}) {
+    if (!["all", ...catIds].includes(id)) id = "all";
+    if (id === filter && animate) return;
+    filter = id;
+    list = filter === "all" ? works.slice() : works.filter((w) => w.cat.id === filter);
+    try { sessionStorage.setItem(FILTER_KEY, filter); } catch (e) {}
+    renderFilterState();
+    if (!animate || reduced()) { layoutCards(); return; }
+    const jump = isBarStuck();             // 목록 중간에서 바꾸면 목록 시작으로 (화면이 숨겨진 동안 이동)
+    grid.classList.add("is-fading");
+    await wait(T.filter);
+    layoutCards();
+    if (jump) window.scrollTo(0, sectionTop("work"));
+    // 바로 보이는 카드는 즉시 노출
+    cards.forEach((li) => {
+      if (li.hidden) return;
+      const r = li.getBoundingClientRect();
+      if (r.top < window.innerHeight && r.bottom > 0) { li.classList.add("is-in"); revealIO.unobserve(li); }
+    });
+    grid.classList.remove("is-fading");
+  }
+  $("#filterList").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-filter]");
+    if (b) setFilter(b.dataset.filter);
+  });
 
   /* ---------- Scroll spy + header line ---------- */
   const spyLinks = $$(".nav a");
@@ -145,12 +248,14 @@
   let spyTick = false;
   function spy() {
     spyTick = false;
-    header.classList.toggle("is-scrolled", window.scrollY > 8 || state.open);
-    if (state.open) return;
-    const line = headerH() + window.innerHeight * 0.35;
-    let cur = "info";
+    if (state.open) { header.classList.add("is-scrolled"); setActive("work"); return; }
+    const stuck = isBarStuck() && workSec.getBoundingClientRect().bottom > headerH() + barH();
+    workBar.classList.toggle("is-stuck", stuck);
+    header.classList.toggle("is-scrolled", window.scrollY > 8 && !stuck);
+    const line = headerH() + window.innerHeight * 0.4;
+    let cur = "work";
     spySections.forEach((s) => { if (s.getBoundingClientRect().top <= line) cur = s.dataset.spy; });
-    // at the very bottom (contact), keep the last category highlighted
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = "contact";
     setActive(cur);
   }
   window.addEventListener("scroll", () => { if (!spyTick) { spyTick = true; requestAnimationFrame(spy); } }, { passive: true });
@@ -159,7 +264,7 @@
   /* =====================================================================
      Detail view (shared-element / FLIP transition)
      ===================================================================== */
-  const state = { open: false, busy: false, cur: -1, scrollY: 0, g: null, player: null };
+  const state = { open: false, busy: false, cur: -1, scrollY: 0, g: null, player: null, pushed: false };
   const ratioCache = new Map();
 
   function loadRatio(src) {
@@ -188,11 +293,16 @@
     full: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>`
   };
 
+
+  const neighbours = (w) => {
+    let pos = list.indexOf(w);
+    if (pos < 0) pos = 0;
+    const n = list.length;
+    return { pos, n, prev: list[(pos - 1 + n) % n], next: list[(pos + 1) % n] };
+  };
+
   function detailHTML(w, ratio) {
-    const total = works.length;
-    const prev = works[(w.idx - 1 + total) % total];
-    const next = works[(w.idx + 1) % total];
-    const catList = works.filter((x) => x.ci === w.ci);
+    const { pos, n, prev, next } = neighbours(w);
     const multi = w.images.length > 1;
     const media = w.isVideo ? `
       <div class="d-frame vp" id="dFrame">
@@ -218,11 +328,17 @@
       ${multi ? `<button class="g-arrow g-prev" type="button" aria-label="이전 이미지">${icon.gPrev}</button>
                  <button class="g-arrow g-next" type="button" aria-label="다음 이미지">${icon.gNext}</button>` : ""}`;
 
+    const single = n < 2;
     return `
     <div class="d-inner">
       <div class="d-top">
-        <button class="back fx" type="button" id="backBtn">${icon.left}<span>BACK TO WORKS</span></button>
-        <span class="d-crumb fx">${esc(w.cat.title)} — ${pad(w.wi + 1)} / ${pad(catList.length)}</span>
+        <button class="back fx" type="button" id="backBtn">${icon.left}<span>BACK TO PROJECTS</span></button>
+        <span class="d-crumb fx">${esc(filterTitle(filter))} — ${pad(pos + 1)} / ${pad(n)}</span>
+        ${single ? "<span></span>" : `<span class="d-step fx">
+          <button type="button" data-go="${prev.idx}" aria-label="이전 프로젝트: ${esc(prev.title)}">${icon.left}<span>PREV</span></button>
+          <span class="sep" aria-hidden="true">/</span>
+          <button type="button" data-go="${next.idx}" aria-label="다음 프로젝트: ${esc(next.title)}"><span>NEXT</span>${icon.right}</button>
+        </span>`}
       </div>
       <div class="d-stage" id="dStage">
         <div class="d-media" style="--r:${ratio}">${media}</div>
@@ -231,73 +347,83 @@
       <div class="d-info">
         <div class="d-left">
           <h2 class="d-title"><span class="mask"><span>${esc(w.title)}</span></span></h2>
-          <dl class="d-meta fx" style="--d:.2s">
+          <dl class="d-meta fx" style="--d:.15s">
             <dt>CATEGORY</dt><dd>${esc(w.cat.title)}</dd>
             <dt>YEAR</dt><dd>${esc(w.year)}</dd>
           </dl>
         </div>
         <div class="d-right">
-          <p class="d-over-h fx" style="--d:.28s">PROJECT OVERVIEW</p>
-          <p class="d-over fx" style="--d:.36s">${esc(w.overview)}</p>
-          ${w.details && w.details.length ? `<dl class="d-details fx" style="--d:.46s">${w.details.map(([k, v]) => `<dt>${esc(String(k).toUpperCase())}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : ""}
+          <p class="d-over-h fx" style="--d:.2s">PROJECT OVERVIEW</p>
+          <p class="d-over fx" style="--d:.26s">${esc(w.overview)}</p>
+          ${w.details && w.details.length ? `<dl class="d-details fx" style="--d:.32s">${w.details.map(([k, v]) => `<dt>${esc(String(k).toUpperCase())}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : ""}
         </div>
       </div>
-      <nav class="d-pager fx" style="--d:.55s" aria-label="Project navigation">
-        <button type="button" class="pn-prev" data-go="${prev.idx}"><span class="k">${icon.left}PREVIOUS PROJECT</span><span class="t u-line">${esc(prev.title)}</span></button>
-        <button type="button" class="pn-next" data-go="${next.idx}"><span class="k">NEXT PROJECT${icon.right}</span><span class="t u-line">${esc(next.title)}</span></button>
-      </nav>
+      ${single ? "" : `<nav class="d-pager fx" style="--d:.38s" aria-label="Project navigation">
+        <button type="button" class="pn-prev" data-go="${prev.idx}">
+          <span class="pn-thumb"><img src="${esc(prev.cover)}" alt="" loading="lazy"></span>
+          <span class="pn-txt"><span class="k">${icon.left}PREVIOUS PROJECT</span><span class="t u-line">${esc(prev.title)}</span></span>
+        </button>
+        <button type="button" class="pn-next" data-go="${next.idx}">
+          <span class="pn-txt"><span class="k">NEXT PROJECT${icon.right}</span><span class="t u-line">${esc(next.title)}</span></span>
+          <span class="pn-thumb"><img src="${esc(next.cover)}" alt="" loading="lazy"></span>
+        </button>
+      </nav>`}
     </div>`;
   }
 
   function mountDetail(w, ratio) {
     detail.innerHTML = detailHTML(w, ratio);
     detail.scrollTop = 0;
-    $("#backBtn", detail).addEventListener("click", () => closeDetail());
+    $("#backBtn", detail).addEventListener("click", requestClose);
     $$("[data-go]", detail).forEach((b) => b.addEventListener("click", () => switchProject(+b.dataset.go)));
     state.g = null; state.player = null;
     if (w.isVideo) state.player = setupPlayer($("#dFrame", detail));
     else setupGallery(w);
-    setActive(w.cat.id);
+    setActive("work");
+    document.title = `${w.title} — ${S.logo}`;
   }
 
   /* clone for the FLIP flight */
-  function makeClone(rect, fromSrc, toSrc, { zoom = false, overlay = false } = {}) {
+  function makeClone(rect, fromSrc, toSrc, { zoom = false } = {}) {
     const el = document.createElement("div");
     el.className = "flip-clone";
     Object.assign(el.style, { left: rect.left + "px", top: rect.top + "px", width: rect.width + "px", height: rect.height + "px" });
     const a = document.createElement("img"); a.src = fromSrc; a.alt = "";
-    if (zoom) a.style.transform = "scale(1.04)";
+    if (zoom) a.style.transform = "scale(1.035)";
     el.appendChild(a);
     let b = null;
     if (toSrc && toSrc !== fromSrc) { b = document.createElement("img"); b.src = toSrc; b.alt = ""; b.style.opacity = 0; el.appendChild(b); }
-    let ov = null;
-    if (overlay) { ov = document.createElement("div"); ov.className = "ov"; el.appendChild(ov); }
     document.body.appendChild(el);
-    return { el, a, b, ov };
+    return { el, a, b };
   }
   const box = (r) => ({ left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
   function fly(c, from, to, delay = 0) {
     const opts = { duration: T.flip, easing: EASE, delay, fill: "both" };
     const anims = [c.el.animate([box(from), box(to)], opts)];
-    if (c.a.style.transform) anims.push(c.a.animate([{ transform: "scale(1.04)" }, { transform: "scale(1)" }], opts));
+    if (c.a.style.transform) anims.push(c.a.animate([{ transform: "scale(1.035)" }, { transform: "scale(1)" }], opts));
     if (c.b) anims.push(c.b.animate([{ opacity: 0 }, { opacity: 1 }], { ...opts, duration: T.flip * 0.7, delay: delay + T.flip * 0.15 }));
-    if (c.ov) anims.push(c.ov.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, easing: EASE, delay, fill: "both" }));
     return Promise.all(anims.map((a) => a.finished.catch(() => {})));
   }
 
-  function showDetailContent() {
-    requestAnimationFrame(() => detail.classList.add("is-shown"));
-  }
+  const showDetailContent = () => requestAnimationFrame(() => detail.classList.add("is-shown"));
+  const focusBack = () => { const b = $("#backBtn", detail); if (b) b.focus({ preventScroll: true }); };
+  const cardMedia = (w) => $(`.card[data-idx="${w.idx}"] .card-media`, grid);
+  const projectHash = (w) => "#project/" + encodeURIComponent(w.slug);
 
-  async function openDetail(idx, trigger) {
+  async function openDetail(idx, trigger, { push = true } = {}) {
     if (state.busy || state.open) return;
     state.busy = true;
     const w = works[idx];
-    state.cur = idx; state.scrollY = window.scrollY; state.trigger = trigger;
+    // 현재 필터 밖의 작업물(공유 링크 등)이면 ALL 로 전환
+    if (!list.includes(w)) await setFilter("all", { animate: false });
+    state.cur = idx; state.scrollY = window.scrollY;
     cancelAnimationFrame(scrollAnim);
+    if (push) { try { history.pushState({ detail: w.slug }, "", projectHash(w)); state.pushed = true; } catch (e) {} }
+    else state.pushed = false;
 
-    const hovered = trigger.matches(":hover");
-    const from = trigger.getBoundingClientRect();
+    const link = trigger && trigger.closest(".card-link");
+    const hovered = !!(link && link.matches(":hover"));
+    const from = trigger ? trigger.getBoundingClientRect() : null;
     const ratio = await workRatio(w);
 
     document.documentElement.classList.add("detail-open");
@@ -309,15 +435,15 @@
     main.classList.add("is-hidden");
 
     const frame = $("#dFrame", detail);
-    if (reduced()) {
-      frame.classList.add("is-ready");
+    if (reduced() || !from) {
+      frame.classList.add("is-ready", "is-enter");
       showDetailContent();
-      state.busy = false; focusBack(); return;
+      state.busy = false; if (from) focusBack(); return;
     }
     const to = frame.getBoundingClientRect();
-    const clone = makeClone(from, w.cover, w.heroSrc, { zoom: hovered, overlay: hovered });
+    const clone = makeClone(from, w.cover, w.heroSrc, { zoom: hovered });
     trigger.classList.add("is-ghost");
-    await fly(clone, from, to, 120);
+    await fly(clone, from, to, 60);
     frame.classList.add("is-ready");
     await nextFrame();
     clone.el.remove();
@@ -326,7 +452,6 @@
     state.busy = false;
     focusBack();
   }
-  const focusBack = () => { const b = $("#backBtn", detail); if (b) b.focus({ preventScroll: true }); };
 
   /* rect of the image as it is actually drawn inside the frame (object-fit: contain) */
   function visibleMediaRect(frame, w) {
@@ -342,6 +467,20 @@
     };
   }
 
+  /* 목록 복귀 시: 원래 스크롤 위치 유지. 이전/다음으로 다른 작업물에 왔다면
+     그 썸네일이 화면 안에 들어오는 만큼만 최소로 보정 */
+  function restoreListScroll(card) {
+    window.scrollTo(0, state.scrollY);
+    if (!card) return;
+    const r = card.getBoundingClientRect();
+    const topLimit = headerH() + barH() + 16;
+    const bottomLimit = window.innerHeight - 16;
+    let dy = 0;
+    if (r.top < topLimit) dy = r.top - topLimit;
+    else if (r.bottom > bottomLimit) dy = Math.min(r.bottom - bottomLimit, r.top - topLimit);
+    if (dy) window.scrollTo(0, window.scrollY + dy);
+  }
+
   async function closeDetail({ quick = false } = {}) {
     if (!state.open || state.busy) return;
     state.busy = true;
@@ -351,27 +490,28 @@
     const frame = $("#dFrame", detail);
     const { rect: from, src } = visibleMediaRect(frame, w);
 
-    // restore list underneath at the exact previous scroll position
     document.documentElement.classList.remove("detail-open");
-    window.scrollTo(0, state.scrollY);
     main.inert = false;
+    const card = cardMedia(w);
+    if (!quick) restoreListScroll(card);
+    else window.scrollTo(0, state.scrollY);
 
-    const card = $(`.card-media[data-idx="${w.idx}"]`);
     const to = card ? card.getBoundingClientRect() : null;
     const visible = to && to.bottom > headerH() && to.top < window.innerHeight;
+    if (card) card.closest(".card").classList.add("is-in");
 
     detail.classList.remove("is-shown");
     detail.classList.add("is-leaving");
 
     if (quick || reduced() || !visible) {
-      detail.animate([{ opacity: 1 }, { opacity: 0 }], { duration: reduced() ? 1 : 500, easing: EASE, fill: "forwards" });
+      detail.animate([{ opacity: 1 }, { opacity: 0 }], { duration: reduced() ? 1 : 350, easing: EASE, fill: "forwards" });
       main.classList.remove("is-hidden");
-      await wait(reduced() ? 0 : 500);
+      await wait(reduced() ? 0 : 350);
     } else {
       const clone = makeClone(from, src, w.cover);
       frame.style.visibility = "hidden";
       card.classList.add("is-ghost");
-      main.style.transitionDelay = ".25s";
+      main.style.transitionDelay = ".15s";
       main.classList.remove("is-hidden");
       await fly(clone, from, to);
       card.classList.remove("is-ghost");
@@ -381,16 +521,26 @@
     detail.getAnimations().forEach((a) => a.cancel());
     detail.classList.remove("is-open", "is-leaving", "is-shown");
     detail.innerHTML = "";
-    state.open = false; state.g = null; state.player = null; state.busy = false;
+    document.title = DEFAULT_TITLE;
+    state.open = false; state.g = null; state.player = null; state.busy = false; state.pushed = false;
     spy();
-    if (card && !quick) card.focus({ preventScroll: true });
+    if (card && !quick) card.closest(".card-link").focus({ preventScroll: true });
   }
 
-  async function switchProject(idx) {
+  /* BACK TO PROJECTS / Esc: 브라우저 기록과 함께 닫기 */
+  function requestClose() {
+    if (!state.open || state.busy) return;
+    if (state.pushed && history.state && history.state.detail) { history.back(); return; }
+    closeDetail();
+    try { history.replaceState(null, "", "#work"); } catch (e) {}
+  }
+
+  async function switchProject(idx, { updateHistory = true } = {}) {
     if (state.busy || idx === state.cur) return;
     state.busy = true;
     if (state.player) state.player.stop();
     const w = works[idx];
+    if (updateHistory) { try { history.replaceState({ detail: w.slug }, "", projectHash(w)); } catch (e) {} }
     detail.classList.add("is-switching");
     const [ratio] = await Promise.all([workRatio(w), wait(reduced() ? 0 : T.fadeOut)]);
     detail.classList.remove("is-shown");
@@ -406,8 +556,10 @@
   }
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest(".card-media");
-    if (t) openDetail(+t.dataset.idx, t);
+    const link = e.target.closest(".card-link");
+    if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    openDetail(+link.dataset.idx, $(".card-media", link));
   });
 
   /* ---------- Gallery ---------- */
@@ -545,9 +697,9 @@
   /* ---------- Keyboard ---------- */
   document.addEventListener("keydown", (e) => {
     if (!state.open) return;
-    if (e.target.closest && e.target.closest(".vp")) { if (e.key === "Escape") closeDetail(); return; }
+    if (e.target.closest && e.target.closest(".vp")) { if (e.key === "Escape") requestClose(); return; }
     if (e.key === "Escape") {
-      closeDetail();
+      requestClose();
     } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && state.g) {
       e.preventDefault();
       state.g.go(e.key === "ArrowRight" ? 1 : -1);
@@ -557,5 +709,36 @@
   // keep the page and the video quiet when the tab is hidden
   document.addEventListener("visibilitychange", () => { if (document.hidden && state.player) state.player.stop(); });
 
+  /* ---------- Routing (#project/slug) ---------- */
+  const DEFAULT_TITLE = document.title;
+  const projectFromHash = () => {
+    const m = location.hash.match(/^#project\/(.+)$/);
+    return m ? bySlug.get(decodeURIComponent(m[1])) : null;
+  };
+  function route() {
+    if (state.busy) { setTimeout(route, 80); return; }
+    const w = projectFromHash();
+    if (w) {
+      if (state.open) { if (w.idx !== state.cur) switchProject(w.idx, { updateHistory: false }); }
+      else openDetail(w.idx, null, { push: false });
+    } else if (state.open) {
+      closeDetail();
+    }
+  }
+  window.addEventListener("popstate", route);
+
+  /* ---------- Init ---------- */
+  let initialFilter = "all";
+  try { initialFilter = sessionStorage.getItem(FILTER_KEY) || "all"; } catch (e) {}
+  setFilter(initialFilter, { animate: false });
+
+  const initHash = location.hash.slice(1);
+  if (projectFromHash()) {
+    fontsReady.then(route);
+  } else if (["work", "about", "contact"].includes(initHash)) {
+    fontsReady.then(() => window.scrollTo(0, sectionTop(initHash)));
+  } else {
+    window.scrollTo(0, 0);
+  }
   spy();
 }

@@ -21,6 +21,18 @@ window.PORTFOLIO = {
     heroAlt: "대표 일러스트 (임시 이미지)"
   },
 
+  /* ABOUT — 상단 메뉴 'ABOUT' 섹션.
+     statement 는 임시 문구입니다. 실제 소개글로 교체해 주세요.
+     disciplines / tools 를 비워 두면(null) 아래 작업물 데이터에서 자동으로 채워집니다.
+     rows 에 [항목명, 내용] 을 추가하면 표에 줄이 늘어납니다. 예) ["BASED IN", "Seoul"] */
+  about: {
+    title: "ABOUT",
+    statement: "일러스트레이션, 영상, 편집, 패키지를 오가며 이미지와 타이포그래피로 이야기를 만드는 시각 디자이너입니다.\n(임시 소개글 — content.js 에서 교체해 주세요.)",
+    disciplines: null,
+    tools: null,
+    rows: []
+  },
+
   contact: {
     title: "CONTACT",
     intro: "새로운 프로젝트와 협업 제안을 기다립니다.\nFor commissions and collaborations, feel free to reach out.",
@@ -32,7 +44,7 @@ window.PORTFOLIO = {
     footer: "© 2026 PORTFOLIO. ALL RIGHTS RESERVED."
   },
 
-  /* 메뉴 순서 = 이 배열 순서 (INFO 다음에 이어짐) */
+  /* 카테고리 필터 순서 = 이 배열 순서 (ALL 다음에 이어짐) */
   categories: [
     {
       id: "illustration",
