@@ -94,10 +94,10 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   mix-blend-mode: difference;   /* 밝은 배경 위에선 어둡게, 어두운 이미지 위에선 밝게 보임 */
   transition: opacity .3s var(--ease), visibility 0s;
 }
-.side-rail .tick { display: block; height: 1.5px; width: 16px; background: #fff; opacity: .3; transition: opacity .3s var(--ease), width .3s var(--ease); }
+.side-rail .tick { display: block; height: 1.5px; width: 10px; background: #fff; opacity: .3; transition: opacity .3s var(--ease), width .3s var(--ease); }
 .side-rail .tick.lv1 { width: 10px; }
-.side-rail .tick.is-active { opacity: 1; width: 20px; }
-.side-rail .tick.lv1.is-active { width: 14px; }
+.side-rail .tick.is-active { opacity: 1; width: 22px; }
+.side-rail .tick.lv1.is-active { width: 22px; }
 /* 커서를 올려 목록이 열리면 선은 숨김 */
 .side-nav:hover .side-rail .tick, .side-nav:has(.side-panel:hover) .side-rail .tick,
 .side-nav.is-open .side-rail .tick, .side-nav:has(:focus-visible) .side-rail .tick { opacity: 0; }
