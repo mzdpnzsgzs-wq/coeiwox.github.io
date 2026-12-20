@@ -268,7 +268,7 @@ main.is-hidden { opacity: 0; }
 .about-body { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; padding-top: clamp(28px, 3vw, 44px); }
 .about-statement {
   grid-column: 1 / span 6;
-  font-size: clamp(20px, 1.9vw, 30px); line-height: 1.45; letter-spacing: -.02em; white-space: pre-line; word-break: keep-all;
+   font-size: 17px; line-height: 1.7; letter-spacing: -.01em; white-space: pre-line; word-break: keep-all;
   opacity: 0; transform: translateY(20px); transition: opacity .8s var(--ease), transform .8s var(--ease);
 }
 .about-statement.is-in { opacity: 1; transform: none; }
@@ -285,7 +285,7 @@ main.is-hidden { opacity: 0; }
 /* ---------- Contact ---------- */
 .contact { padding-top: var(--sec-gap); }
 .contact-body { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; padding-top: clamp(28px, 3vw, 44px); }
-.contact-intro { grid-column: 1 / span 6; font-size: 15px; line-height: 1.7; white-space: pre-line; opacity: 0; transform: translateY(20px); transition: opacity .8s var(--ease), transform .8s var(--ease); }
+.contact-intro { grid-column: 1 / span 6; font-size: 17px; line-height: 1.7; letter-spacing: -.01em; white-space: pre-line; word-break: keep-all; opacity: 0; transform: translateY(20px); transition: opacity .8s var(--ease), transform .8s var(--ease); }
 .contact-intro.is-in { opacity: 1; transform: none; }
 .contact-links { grid-column: 8 / span 5; }
 .contact-links li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); opacity: 0; transform: translateY(20px); transition: opacity .8s var(--ease) var(--d, 0s), transform .8s var(--ease) var(--d, 0s); }
