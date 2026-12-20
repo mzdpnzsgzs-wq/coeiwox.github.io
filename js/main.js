@@ -295,10 +295,13 @@
   /* ---------- Scroll spy + header line ---------- */
   const spySections = $$("[data-spy]");
   let curSection = "work";
-  function setActive(id) {
-    curSection = id;
-    // WORK 구간에서 카테고리를 골라 둔 상태면 그 카테고리를 표시
-    const key = id === "work" && filter !== "all" ? "cat:" + filter : id;
+  let curCat = null;   // 스크롤 위치에 따라 지금 화면에 보이는 카테고리
+  function setActive(id, cat = curCat) {
+    curSection = id; curCat = cat;
+    // WORK 구간: 필터를 골라 두었으면 그 카테고리, ALL 이면 스크롤 위치의 카테고리를 표시
+    const key = id !== "work" ? id
+      : filter !== "all" ? "cat:" + filter
+      : cat ? "cat:" + cat : "work";
     $$("[data-key]", sideNav).forEach((el) => {
       const on = el.dataset.key === key;
       el.classList.toggle("is-active", on);
@@ -316,7 +319,16 @@
     let cur = "work";
     spySections.forEach((s) => { if (s.getBoundingClientRect().top <= line) cur = s.dataset.spy; });
     if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = "contact";
-    setActive(cur);
+    // 작업물 목록이 화면에 들어오면, 읽는 위치(화면 위쪽 1/3)에 걸린 카드의 카테고리를 찾음
+    let cat = null;
+    if (cur === "work" && grid.getBoundingClientRect().top <= headerH() + barH() + window.innerHeight * 0.3) {
+      const readLine = headerH() + barH() + window.innerHeight * 0.3;
+      for (const li of cards) {
+        if (li.hidden) continue;
+        if (li.getBoundingClientRect().top <= readLine) cat = li.dataset.cat; else break;
+      }
+    }
+    setActive(cur, cat);
   }
   window.addEventListener("scroll", () => { if (!spyTick) { spyTick = true; requestAnimationFrame(spy); } }, { passive: true });
   window.addEventListener("resize", spy);
