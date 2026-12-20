@@ -12,10 +12,10 @@
 
 window.PORTFOLIO = {
   site: {
-    logo: "PORTFOLIO",
-    kicker: "INDEPENDENT DESIGN PORTFOLIO",
-    nameLines: ["Selected", "Works."],   // 메인 대형 타이포그래피 두 줄 (영문 이름으로 교체 가능)
-    discipline: "VISUAL COMMUNICATION DESIGN",
+    logo: "JO SEONGHUI",
+    kicker: "COMPREHENSIVE PORTFOLIO",
+    nameLines: ["SEONGHUI JO"],   // 메인 대형 타이포그래피 두 줄 (영문 이름으로 교체 가능)
+    discipline: "COMPREHENSIVE PORTFOLIO",
     year: "2026 ©",
     heroImage: "assets/images/hero.jpg",   // 오른쪽 대표 일러스트
     heroAlt: "대표 일러스트 (임시 이미지)",
@@ -31,9 +31,10 @@ window.PORTFOLIO = {
      rows 에 [항목명, 내용] 을 추가하면 표에 줄이 늘어납니다. 예) ["BASED IN", "Seoul"] */
   about: {
     title: "ABOUT",
-    statement: "일러스트레이션, 영상, 편집, 패키지를 오가며 이미지와 타이포그래피로 이야기를 만드는 시각 디자이너입니다.\n(임시 소개글 — content.js 에서 교체해 주세요.)",
+    statement: "조승희
+       2D전반 캐릭터 , 일러스트 , 영상 등을 작업하고 있습니다.",
     disciplines: null,
-    tools: null,
+    tools: null,Clip Studio EX , Photoshop , Illustrator , After Effect , Premiere Pro
     rows: []
   },
 
@@ -41,9 +42,9 @@ window.PORTFOLIO = {
     title: "CONTACT",
     intro: "새로운 프로젝트와 협업 제안을 기다립니다.\nFor commissions and collaborations, feel free to reach out.",
     links: [
-      { label: "EMAIL", text: "your@email.com", href: "mailto:your@email.com" },
-      { label: "INSTAGRAM", text: "@instagram", href: "https://instagram.com/" },
-      { label: "BEHANCE", text: "behance.net", href: "https://www.behance.net/" }
+      { label: "EMAIL", text: "coeiwox@gmail.com", href: "mailto:coeiwox@gmail.com" },
+      { label: "INSTAGRAM", text: "@_xxeunq", href: "https://www.instagram.com/_xxeunq/" },
+      { label: "X(Twitter)", text: "X.com", href: "https://www.X.com/" }
     ],
     footer: "© 2026 PORTFOLIO. ALL RIGHTS RESERVED."
   },
