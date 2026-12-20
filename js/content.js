@@ -14,7 +14,7 @@ window.PORTFOLIO = {
   site: {
     logo: "JO SEONGHUI",
     kicker: "COMPREHENSIVE PORTFOLIO",
-    nameLines: ["SEONGHUI JO"],   // 메인 대형 타이포그래피 두 줄 (영문 이름으로 교체 가능)
+        nameLines: ["SEONGHUI", "JO"],   // 메인 대형 타이포그래피 두 줄 (영문 이름으로 교체 가능)
     discipline: "COMPREHENSIVE PORTFOLIO",
     year: "2026 ©",
     heroImage: "assets/images/hero.jpg",   // 오른쪽 대표 일러스트
