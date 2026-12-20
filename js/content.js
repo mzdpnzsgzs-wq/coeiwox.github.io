@@ -31,7 +31,7 @@ window.PORTFOLIO = {
      rows 에 [항목명, 내용] 을 추가하면 표에 줄이 늘어납니다. 예) ["BASED IN", "Seoul"] */
      about: {
     title: "ABOUT",
-    statement: "2D전반 캐릭터, 일러스트, 영상 등을 작업하고 있습니다.", "Work on 2D overall projects, including characters, illustrations, and video.","2Dキャラクター、イラスト、動画制作全般を承っております。”,"2D全方位的角色、插画、视频等制作工作。"
+        statement: "2D전반 캐릭터, 일러스트, 영상 등을 작업하고 있습니다.\nWork on 2D overall projects, including characters, illustrations, and video.\n2Dキャラクター、イラスト、動画制作全般を承っております。\n2D全方位的角色、插画、视频等制作工作。",
     disciplines: null,
     tools: ["Clip Studio EX", "Photoshop", "Illustrator", "After Effects", "Premiere Pro"],
     rows: []
