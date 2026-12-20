@@ -34,6 +34,14 @@
   const headerH = () => header.offsetHeight;
   const barH = () => workBar.offsetHeight;
 
+  /* ---------- Placeholder mode (검은 화면 + 흰 X) ---------- */
+  const PH_MODE = !!(DATA.site && DATA.site.placeholder);
+  const PH = "data:image/svg+xml," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">' +
+    '<rect width="100" height="100" fill="#000"/>' +
+    '<text x="50" y="50" fill="#fff" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="300" text-anchor="middle" dominant-baseline="central">X</text></svg>');
+  if (PH_MODE) document.documentElement.classList.add("ph");
+
   /* ---------- Flatten works ---------- */
   const works = [];
   const usedSlugs = new Set();
@@ -44,11 +52,18 @@
       let slug = slugify(w.slug || w.title);
       if (usedSlugs.has(slug)) slug += "-" + (works.length + 1);
       usedSlugs.add(slug);
-      works.push({
+      const item = {
         ...w, cat, ci, wi, idx: works.length, isVideo, images, slug,
         cover: w.thumb || (isVideo ? w.poster : images[0]) || "",
-        heroSrc: isVideo ? w.poster : images[0]
-      });
+        heroSrc: isVideo ? w.poster : images[0],
+        ratioSrc: isVideo ? w.poster : images[0]      // 상세 화면 비율은 원본 이미지 기준 유지
+      };
+      if (PH_MODE) {
+        item.images = images.map(() => PH);
+        item.cover = item.heroSrc = PH;
+        if (isVideo) item.poster = PH;
+      }
+      works.push(item);
     });
   });
   const bySlug = new Map(works.map((w) => [w.slug, w]));
@@ -57,13 +72,16 @@
   /* ---------- Render: nav ---------- */
   const A = DATA.about || {};
   const C = DATA.contact;
-  const navItems = [
-    { id: "work", title: "WORK" },
-    { id: "about", title: A.title || "ABOUT" },
-    { id: "contact", title: C.title || "CONTACT" }
+  /* 사이드 메뉴 항목: 섹션(WORK / ABOUT / CONTACT) + WORK 아래 카테고리 */
+  const sideItems = [
+    { key: "work", title: "WORK", level: 0, nav: "work" },
+    ...DATA.categories.map((c) => ({ key: "cat:" + c.id, title: c.title, level: 1, filter: c.id })),
+    { key: "about", title: A.title || "ABOUT", level: 0, nav: "about" },
+    { key: "contact", title: C.title || "CONTACT", level: 0, nav: "contact" }
   ];
-  $("#navList").innerHTML = navItems.map((n) =>
-    `<li><a class="wt" href="#${esc(n.id)}" data-nav="${esc(n.id)}" data-label="${esc(n.title)}"><span>${esc(n.title)}</span></a></li>`).join("");
+  $("#sideList").innerHTML = sideItems.map((it) => `
+    <li class="lv${it.level}"><a href="#${it.nav || "work"}" data-key="${esc(it.key)}" ${it.nav ? `data-nav="${esc(it.nav)}"` : `data-side-filter="${esc(it.filter)}"`}>${esc(it.title)}</a></li>`).join("");
+  $("#sideRail").innerHTML = sideItems.map((it) => `<span class="tick lv${it.level}" data-key="${esc(it.key)}"></span>`).join("");
 
   /* ---------- Render: hero (기존 그대로) ---------- */
   const S = DATA.site;
@@ -73,18 +91,37 @@
   $("#heroYear").textContent = S.year;
   $("#heroName").innerHTML = S.nameLines.map((l) => `<span class="line"><span>${esc(l)}</span></span>`).join("");
   $("#heroName").setAttribute("aria-label", S.nameLines.join(" "));
-  $("#exploreCount").textContent = pad(works.length);
   const heroImg = $("#heroImg");
   heroImg.alt = S.heroAlt || "";
-  heroImg.addEventListener("load", () => heroImg.classList.add("is-loaded"), { once: true });
-  heroImg.src = S.heroImage;
+  // 메인 비주얼: 타이틀 전체를 채우는 이미지 + 글자 쪽으로 갈수록 강해지는 블러 레이어
+  // (b: 블러 세기, m0~m1: 블러가 유지되다 사라지는 구간 — 데스크톱은 왼쪽→오른쪽, 모바일은 위→아래)
+  const BLUR_LAYERS = [
+    { b: "4px",  m0: "38%", m1: "70%" },
+    { b: "12px", m0: "28%", m1: "56%" },
+    { b: "24px", m0: "16%", m1: "42%" }
+  ];
+  const HERO_BLACK = "data:image/svg+xml," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#000"/></svg>');
+  const heroSrc = PH_MODE ? HERO_BLACK : S.heroImage;   // 자리표시 모드에서는 검은 이미지
+  const heroLayers = [heroImg, ...BLUR_LAYERS.map((l) => {
+    const im = document.createElement("img");
+    im.className = "hero-blur"; im.alt = ""; im.setAttribute("aria-hidden", "true");
+    im.style.cssText = `--b:${l.b};--m0:${l.m0};--m1:${l.m1}`;
+    heroImg.parentNode.appendChild(im);
+    return im;
+  })];
+  heroImg.addEventListener("load", () => heroLayers.forEach((im) => im.classList.add("is-loaded")), { once: true });
+  const veil = document.createElement("div");
+  veil.className = "hero-veil"; veil.setAttribute("aria-hidden", "true");
+  heroImg.parentNode.appendChild(veil);
+  heroLayers.forEach((im) => { im.src = heroSrc; });
 
   /* ---------- Render: filters + grid ---------- */
   const filters = [{ id: "all", title: "ALL", n: works.length },
     ...DATA.categories.map((c) => ({ id: c.id, title: c.title, n: c.works.length }))];
   $("#filterList").innerHTML = filters.map((f) => `
     <li><button class="filter wt" type="button" data-filter="${esc(f.id)}" data-label="${esc(f.title)}" aria-pressed="false">
-      <span>${esc(f.title)}<sup>${pad(f.n)}</sup></span></button></li>`).join("");
+      <span>${esc(f.title)}</span></button></li>`).join("");
 
   grid.innerHTML = works.map((w) => `
     <li class="card reveal" data-cat="${esc(w.cat.id)}" data-idx="${w.idx}">
@@ -183,6 +220,25 @@
     else goSection(id);
   });
   $("#exploreBtn").addEventListener("click", (e) => { e.preventDefault(); goSection("work"); });
+
+  /* ---------- Side menu ---------- */
+  const sideNav = $("#sideNav");
+  const sideRail = $("#sideRail");
+  const setSideOpen = (on) => { sideNav.classList.toggle("is-open", on); sideRail.setAttribute("aria-expanded", String(on)); };
+  // 터치 기기: 선을 탭하면 열고 닫음 (마우스는 CSS hover 로 열림)
+  sideRail.addEventListener("click", () => setSideOpen(!sideNav.classList.contains("is-open")));
+  document.addEventListener("click", (e) => { if (!e.target.closest("#sideNav")) setSideOpen(false); });
+  sideNav.addEventListener("click", (e) => {
+    const a = e.target.closest("[data-side-filter], [data-nav]");
+    if (!a) return;
+    setSideOpen(false);
+    a.blur();
+    if (!a.dataset.sideFilter) return;          // 섹션 링크는 아래 [data-nav] 핸들러가 처리
+    e.preventDefault();
+    const go = async () => { await setFilter(a.dataset.sideFilter); goSection("work"); };
+    if (state.open) closeDetail({ quick: true }).then(go); else go();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !state.open) setSideOpen(false); });
   $("#toTop").addEventListener("click", () => goSection("top"));
 
   /* ---------- Filter ---------- */
@@ -216,6 +272,7 @@
     list = filter === "all" ? works.slice() : works.filter((w) => w.cat.id === filter);
     try { sessionStorage.setItem(FILTER_KEY, filter); } catch (e) {}
     renderFilterState();
+    if (typeof setActive === "function") setActive(curSection);
     if (!animate || reduced()) { layoutCards(); return; }
     const jump = isBarStuck();             // 목록 중간에서 바꾸면 목록 시작으로 (화면이 숨겨진 동안 이동)
     grid.classList.add("is-fading");
@@ -236,13 +293,16 @@
   });
 
   /* ---------- Scroll spy + header line ---------- */
-  const spyLinks = $$(".nav a");
   const spySections = $$("[data-spy]");
+  let curSection = "work";
   function setActive(id) {
-    spyLinks.forEach((a) => {
-      const on = a.dataset.nav === id;
-      a.classList.toggle("is-active", on);
-      if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+    curSection = id;
+    // WORK 구간에서 카테고리를 골라 둔 상태면 그 카테고리를 표시
+    const key = id === "work" && filter !== "all" ? "cat:" + filter : id;
+    $$("[data-key]", sideNav).forEach((el) => {
+      const on = el.dataset.key === key;
+      el.classList.toggle("is-active", on);
+      if (el.tagName === "A") { if (on) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current"); }
     });
   }
   let spyTick = false;
@@ -279,13 +339,13 @@
       setTimeout(done, 2500);
     });
   }
-  const workRatio = (w) => (w.isVideo ? Promise.resolve(w.ratio || 16 / 9) : loadRatio(w.heroSrc));
+  const workRatio = (w) => (w.isVideo ? Promise.resolve(w.ratio || 16 / 9) : loadRatio(w.ratioSrc || w.heroSrc));
 
   const icon = {
-    left: `<svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M21 7H1.5M7 1L1 7l6 6" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>`,
-    right: `<svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M1 7h19.5M15 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>`,
-    gPrev: `<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M18 3L7 14l11 11" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>`,
-    gNext: `<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M10 3l11 11-11 11" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>`,
+    left: `<svg class="chev" width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M6 1L1 6l5 5" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>`,
+    right: `<svg class="chev" width="7" height="12" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>`,
+    gPrev: `<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M17 4L7 14l10 10" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>`,
+    gNext: `<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M11 4l10 10-10 10" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>`,
     play: `<svg class="i-play" viewBox="0 0 44 44" aria-hidden="true"><path d="M14 9.5v25L34 22z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
     pause: `<svg class="i-pause" viewBox="0 0 44 44" aria-hidden="true"><path d="M16 10v24M28 10v24" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>`,
     sound: `<svg class="i-sound" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/><path d="M13 7.2a4 4 0 010 5.6M15.2 5a7 7 0 010 10" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>`,

@@ -12,10 +12,13 @@
 
 <header class="site-header" id="siteHeader">
   <a class="logo" href="#top" data-nav="top" id="logo">PORTFOLIO</a>
-  <nav class="nav" aria-label="Primary">
-    <ul id="navList"></ul>
-  </nav>
 </header>
+
+<!-- 오른쪽 사이드 메뉴: 평소엔 짧은 선, 커서를 올리면 카테고리 목록이 열림 -->
+<nav class="side-nav" id="sideNav" aria-label="Sections">
+  <button class="side-rail" type="button" id="sideRail" aria-label="메뉴" aria-expanded="false" aria-controls="sidePanel"></button>
+  <div class="side-panel" id="sidePanel"><ul id="sideList"></ul></div>
+</nav>
 
 <main id="main">
   <!-- 메인 비주얼 (기존 디자인 유지, 높이만 축소) -->
@@ -28,8 +31,8 @@
     <div class="hero-foot">
       <p class="hero-disc hero-fade" id="heroDisc"></p>
       <a class="hero-explore hero-fade" href="#work" id="exploreBtn">
-        <span>EXPLORE PROJECTS</span><sup id="exploreCount"></sup>
-        <svg width="10" height="14" viewBox="0 0 10 14" aria-hidden="true"><path d="M5 0v13M1 9l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
+        <span>EXPLORE PROJECTS</span>
+        <svg class="chev" width="12" height="7" viewBox="0 0 12 7" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
       </a>
       <p class="hero-year hero-fade" id="heroYear"></p>
     </div>
@@ -70,7 +73,7 @@
     <div class="contact-foot">
       <p id="footerText"></p>
       <button class="to-top" type="button" id="toTop">BACK TO TOP
-        <svg width="10" height="14" viewBox="0 0 10 14" aria-hidden="true"><path d="M5 14V1M1 5l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
+        <svg class="chev" width="12" height="7" viewBox="0 0 12 7" aria-hidden="true"><path d="M1 6l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
       </button>
     </div>
   </section>

@@ -18,7 +18,11 @@ window.PORTFOLIO = {
     discipline: "VISUAL COMMUNICATION DESIGN",
     year: "2026 ©",
     heroImage: "assets/images/hero.jpg",   // 오른쪽 대표 일러스트
-    heroAlt: "대표 일러스트 (임시 이미지)"
+    heroAlt: "대표 일러스트 (임시 이미지)",
+
+    /* true  → 작업물 이미지를 검은 화면 + 흰 X 자리표시로 보여 줍니다. (메인 비주얼은 검은 이미지, 원본 파일은 그대로 남아 있음)
+       false → 원래 이미지로 되돌립니다. */
+    placeholder: true
   },
 
   /* ABOUT — 상단 메뉴 'ABOUT' 섹션.
